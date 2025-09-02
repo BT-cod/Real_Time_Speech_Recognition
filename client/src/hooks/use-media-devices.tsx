@@ -55,28 +55,50 @@ export function useMediaDevices() {
   const requestPermissions = useCallback(async () => {
     try {
       setError(null);
+      console.log('Requesting media permissions...');
       
       const stream = await navigator.mediaDevices.getUserMedia({
-        video: true,
+        video: { 
+          width: { ideal: 1280 },
+          height: { ideal: 720 }
+        },
         audio: true
       });
+
+      console.log('Media stream obtained:', stream);
+      console.log('Video tracks:', stream.getVideoTracks());
+      console.log('Audio tracks:', stream.getAudioTracks());
 
       streamRef.current = stream;
       setHasPermissions(true);
       setIsCameraEnabled(true);
       setIsMicrophoneEnabled(true);
 
-      // Connect video stream to video element
-      if (videoRef.current) {
-        console.log('Setting video source object:', stream);
-        videoRef.current.srcObject = stream;
-        // Ensure video plays
-        videoRef.current.play().then(() => {
-          console.log('Video is playing successfully');
-        }).catch((error) => {
-          console.error('Failed to play video:', error);
-        });
-      }
+      // Wait a bit then connect video stream to video element
+      setTimeout(() => {
+        if (videoRef.current && stream) {
+          console.log('Setting video source object:', stream);
+          videoRef.current.srcObject = stream;
+          
+          // Force video element properties
+          videoRef.current.autoplay = true;
+          videoRef.current.muted = true;
+          videoRef.current.playsInline = true;
+          
+          // Ensure video plays
+          videoRef.current.play().then(() => {
+            console.log('Video is playing successfully');
+          }).catch((error) => {
+            console.error('Failed to play video:', error);
+            // Try again after a short delay
+            setTimeout(() => {
+              if (videoRef.current) {
+                videoRef.current.play().catch(console.error);
+              }
+            }, 500);
+          });
+        }
+      }, 100);
 
       // Start audio level monitoring
       startAudioLevelMonitoring(stream);

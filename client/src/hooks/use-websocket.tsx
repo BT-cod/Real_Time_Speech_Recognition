@@ -14,8 +14,11 @@ export function useWebSocket() {
     const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
     const wsUrl = `${protocol}//${window.location.host}/ws`;
     
-    const socket = new WebSocket(wsUrl);
-    socketRef.current = socket;
+    console.log('Connecting to WebSocket:', wsUrl);
+    
+    try {
+      const socket = new WebSocket(wsUrl);
+      socketRef.current = socket;
 
     socket.onopen = () => {
       console.log('WebSocket connected');
@@ -41,9 +44,13 @@ export function useWebSocket() {
       setIsConnected(false);
     };
 
-    return () => {
-      socket.close();
-    };
+      return () => {
+        socket.close();
+      };
+    } catch (error) {
+      console.error('Failed to create WebSocket connection:', error);
+      setIsConnected(false);
+    }
   }, []);
 
   const sendMessage = (message: WebSocketMessage) => {
