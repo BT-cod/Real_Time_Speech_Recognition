@@ -11,7 +11,31 @@ interface TranslationRequest {
   target: string;
 }
 
+// Rate limiting for translation requests
+const translationRequestCache = new Map<string, { timestamp: number; result: string }>();
+const RATE_LIMIT_MS = 2000; // 2 seconds between requests
+const CACHE_DURATION_MS = 60000; // Cache for 1 minute
+
 async function translateText(text: string, source: string, target: string): Promise<string> {
+  const cacheKey = `${source}-${target}-${text.toLowerCase().trim()}`;
+  const now = Date.now();
+  
+  // Check cache first
+  const cached = translationRequestCache.get(cacheKey);
+  if (cached && (now - cached.timestamp) < CACHE_DURATION_MS) {
+    console.log('Using cached translation');
+    return cached.result;
+  }
+  
+  // Check if we're being rate limited
+  const recentRequests = Array.from(translationRequestCache.values())
+    .filter(entry => (now - entry.timestamp) < RATE_LIMIT_MS);
+  
+  if (recentRequests.length > 3) {
+    console.log('Rate limiting translation request');
+    return text; // Return original text if rate limited
+  }
+
   try {
     // Use LibreTranslate API - fallback to a public instance
     const libretranslateUrl = process.env.LIBRETRANSLATE_URL || 'https://libretranslate.com/translate';
@@ -37,11 +61,23 @@ async function translateText(text: string, source: string, target: string): Prom
     });
 
     if (!response.ok) {
+      if (response.status === 429 || response.status === 403) {
+        console.log(`Translation API error ${response.status}, using original text`);
+        return text;
+      }
       throw new Error(`Translation API error: ${response.status}`);
     }
 
     const result = await response.json();
-    return result.translatedText || text;
+    const translatedText = result.translatedText || text;
+    
+    // Cache the result
+    translationRequestCache.set(cacheKey, {
+      timestamp: now,
+      result: translatedText
+    });
+    
+    return translatedText;
   } catch (error) {
     console.error('Translation error:', error);
     return text; // Return original text if translation fails

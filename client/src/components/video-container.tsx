@@ -59,6 +59,9 @@ export function VideoContainer({
           playsInline
           className="w-full h-full object-cover"
           data-testid="video-feed"
+          onLoadedMetadata={() => console.log('Video metadata loaded')}
+          onPlay={() => console.log('Video started playing')}
+          onError={(e) => console.error('Video error:', e)}
         />
       ) : (
         <div className="w-full h-full bg-gradient-to-br from-muted to-card flex items-center justify-center">

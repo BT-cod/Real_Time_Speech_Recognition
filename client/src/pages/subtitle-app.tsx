@@ -143,16 +143,20 @@ export default function SubtitleApp() {
       isFinal: result.isFinal
     });
 
-    // Handle translation if enabled
-    if (isTranslationEnabled && selectedTranslation && result.text.trim()) {
+    // Handle translation if enabled - only for final results to reduce API calls
+    if (isTranslationEnabled && selectedTranslation && result.text.trim() && result.isFinal) {
       try {
         const translatedText = await translationService.translate(
           result.text,
           selectedTranslation.from,
           selectedTranslation.to
         );
-        setCurrentTranslation(translatedText);
-        console.log('Translation completed:', result.text, '→', translatedText);
+        if (translatedText !== result.text) {
+          setCurrentTranslation(translatedText);
+          console.log('Translation completed:', result.text, '→', translatedText);
+        } else {
+          console.log('Translation rate limited or failed, keeping original');
+        }
       } catch (error) {
         console.error('Translation failed:', error);
         toast({

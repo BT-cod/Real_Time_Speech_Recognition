@@ -68,9 +68,14 @@ export function useMediaDevices() {
 
       // Connect video stream to video element
       if (videoRef.current) {
+        console.log('Setting video source object:', stream);
         videoRef.current.srcObject = stream;
         // Ensure video plays
-        videoRef.current.play().catch(console.error);
+        videoRef.current.play().then(() => {
+          console.log('Video is playing successfully');
+        }).catch((error) => {
+          console.error('Failed to play video:', error);
+        });
       }
 
       // Start audio level monitoring

@@ -15,6 +15,8 @@ export interface TranslationApiStatus {
 
 export class TranslationService {
   private cache = new Map<string, string>();
+  private rateLimitQueue = new Map<string, number>();
+  private readonly RATE_LIMIT_DELAY = 2000; // 2 seconds between requests
 
   async translate(text: string, source: string, target: string): Promise<string> {
     const cacheKey = `${source}-${target}-${text}`;
@@ -24,7 +26,19 @@ export class TranslationService {
       return this.cache.get(cacheKey)!;
     }
 
+    // Rate limiting check
+    const rateLimitKey = `${source}-${target}`;
+    const lastRequest = this.rateLimitQueue.get(rateLimitKey) || 0;
+    const now = Date.now();
+    
+    if (now - lastRequest < this.RATE_LIMIT_DELAY) {
+      console.log('Rate limited, using cache or returning original');
+      return text; // Return original text if rate limited
+    }
+
     try {
+      this.rateLimitQueue.set(rateLimitKey, now);
+      
       const response = await apiRequest('POST', '/api/translate', {
         text,
         source,
