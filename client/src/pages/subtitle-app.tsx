@@ -144,7 +144,7 @@ export default function SubtitleApp() {
     });
 
     // Handle translation if enabled
-    if (isTranslationEnabled && selectedTranslation && result.isFinal) {
+    if (isTranslationEnabled && selectedTranslation && result.text.trim()) {
       try {
         const translatedText = await translationService.translate(
           result.text,
@@ -152,8 +152,14 @@ export default function SubtitleApp() {
           selectedTranslation.to
         );
         setCurrentTranslation(translatedText);
+        console.log('Translation completed:', result.text, '→', translatedText);
       } catch (error) {
         console.error('Translation failed:', error);
+        toast({
+          variant: 'destructive',
+          title: 'Translation Error',
+          description: 'Failed to translate text'
+        });
       }
     }
   }, [sessionId, wsConnected, sendMessage, isTranslationEnabled, selectedTranslation]);
@@ -214,6 +220,8 @@ export default function SubtitleApp() {
     if (!pair) {
       setIsTranslationEnabled(false);
       setCurrentTranslation('');
+    } else {
+      setIsTranslationEnabled(true);
     }
   };
 

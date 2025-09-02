@@ -69,6 +69,8 @@ export function useMediaDevices() {
       // Connect video stream to video element
       if (videoRef.current) {
         videoRef.current.srcObject = stream;
+        // Ensure video plays
+        videoRef.current.play().catch(console.error);
       }
 
       // Start audio level monitoring
@@ -107,6 +109,8 @@ export function useMediaDevices() {
         
         if (videoRef.current) {
           videoRef.current.srcObject = stream;
+          // Ensure video plays
+          videoRef.current.play().catch(console.error);
         }
       } catch (err: any) {
         setError(`Failed to enable camera: ${err.message}`);
@@ -142,6 +146,8 @@ export function useMediaDevices() {
         
         if (isCameraEnabled && videoRef.current) {
           videoRef.current.srcObject = stream;
+          // Ensure video plays
+          videoRef.current.play().catch(console.error);
         }
       } catch (err: any) {
         setError(`Failed to enable microphone: ${err.message}`);

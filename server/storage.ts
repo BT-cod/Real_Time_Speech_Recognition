@@ -47,7 +47,9 @@ export class MemStorage implements IStorage {
     const session: SubtitleSession = { 
       ...insertSession, 
       id, 
-      createdAt: new Date() 
+      createdAt: new Date(),
+      userId: insertSession.userId || null,
+      targetLanguage: insertSession.targetLanguage || null
     };
     this.subtitleSessions.set(id, session);
     return session;
@@ -71,7 +73,9 @@ export class MemStorage implements IStorage {
     const transcript: Transcript = { 
       ...insertTranscript, 
       id, 
-      timestamp: new Date() 
+      timestamp: new Date(),
+      translatedText: insertTranscript.translatedText || null,
+      confidence: insertTranscript.confidence || null
     };
     this.transcripts.set(id, transcript);
     return transcript;

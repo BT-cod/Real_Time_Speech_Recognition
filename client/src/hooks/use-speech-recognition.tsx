@@ -14,7 +14,7 @@ export function useSpeechRecognition() {
   const [detectedLanguage, setDetectedLanguage] = useState('en');
   const [error, setError] = useState<string | null>(null);
   
-  const recognitionRef = useRef<SpeechRecognition | null>(null);
+  const recognitionRef = useRef<any>(null);
   const onTranscriptRef = useRef<((result: SpeechRecognitionResult) => void) | null>(null);
 
   useEffect(() => {
@@ -28,6 +28,7 @@ export function useSpeechRecognition() {
       recognition.continuous = true;
       recognition.interimResults = true;
       recognition.lang = 'en-US';
+      recognition.maxAlternatives = 1;
       
       recognition.onstart = () => {
         console.log('Speech recognition started');
@@ -38,11 +39,25 @@ export function useSpeechRecognition() {
       recognition.onend = () => {
         console.log('Speech recognition ended');
         setIsListening(false);
+        // Auto-restart if we were supposed to be listening
+        if (isListening) {
+          setTimeout(() => {
+            if (recognitionRef.current && !isListening) {
+              try {
+                recognitionRef.current.start();
+              } catch (e) {
+                console.error('Failed to restart recognition:', e);
+              }
+            }
+          }, 100);
+        }
       };
 
       recognition.onerror = (event: any) => {
         console.error('Speech recognition error:', event.error);
-        setError(`Speech recognition error: ${event.error}`);
+        if (event.error !== 'aborted') {
+          setError(`Speech recognition error: ${event.error}`);
+        }
         setIsListening(false);
       };
 
@@ -101,7 +116,13 @@ export function useSpeechRecognition() {
   const startListening = useCallback(() => {
     if (recognitionRef.current && !isListening) {
       try {
-        recognitionRef.current.start();
+        // Reset any previous state
+        recognitionRef.current.abort();
+        setTimeout(() => {
+          if (recognitionRef.current) {
+            recognitionRef.current.start();
+          }
+        }, 100);
       } catch (error) {
         console.error('Failed to start speech recognition:', error);
         setError('Failed to start speech recognition');
