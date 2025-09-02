@@ -134,6 +134,14 @@ export default function SubtitleApp() {
   const handleTranscript = useCallback(async (result: any) => {
     if (!sessionId || !wsConnected) return;
 
+    console.log('Speech result received:', {
+      text: result.text,
+      isFinal: result.isFinal,
+      isTranslationEnabled,
+      hasSelectedTranslation: !!selectedTranslation,
+      selectedTranslation
+    });
+
     // Send transcript via WebSocket
     sendMessage({
       type: 'transcript',
@@ -145,6 +153,7 @@ export default function SubtitleApp() {
 
     // Handle translation if enabled - only for final results to reduce API calls
     if (isTranslationEnabled && selectedTranslation && result.text.trim() && result.isFinal) {
+      console.log('Attempting translation:', result.text, 'from', selectedTranslation.from, 'to', selectedTranslation.to);
       try {
         const translatedText = await translationService.translate(
           result.text,
@@ -165,8 +174,15 @@ export default function SubtitleApp() {
           description: 'Failed to translate text'
         });
       }
+    } else {
+      console.log('Translation skipped because:', {
+        isTranslationEnabled,
+        hasSelectedTranslation: !!selectedTranslation,
+        hasText: !!result.text.trim(),
+        isFinal: result.isFinal
+      });
     }
-  }, [sessionId, wsConnected, sendMessage, isTranslationEnabled, selectedTranslation]);
+  }, [sessionId, wsConnected, sendMessage, isTranslationEnabled, selectedTranslation, translationService]);
 
   useEffect(() => {
     setOnTranscript(handleTranscript);
@@ -220,6 +236,7 @@ export default function SubtitleApp() {
   };
 
   const handleSelectTranslation = (pair: TranslationPair | null) => {
+    console.log('Translation selected:', pair);
     setSelectedTranslation(pair);
     if (!pair) {
       setIsTranslationEnabled(false);
@@ -230,6 +247,11 @@ export default function SubtitleApp() {
   };
 
   const handleToggleTranslation = () => {
+    console.log('Toggle translation clicked. Current state:', {
+      selectedTranslation,
+      isTranslationEnabled
+    });
+    
     if (!selectedTranslation) {
       toast({
         title: 'Select Translation',

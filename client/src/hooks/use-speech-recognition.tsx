@@ -55,10 +55,24 @@ export function useSpeechRecognition() {
 
       recognition.onerror = (event: any) => {
         console.error('Speech recognition error:', event.error);
-        if (event.error !== 'aborted') {
+        if (event.error !== 'aborted' && event.error !== 'network') {
           setError(`Speech recognition error: ${event.error}`);
         }
         setIsListening(false);
+        
+        // Auto-restart on network errors after a delay
+        if (event.error === 'network') {
+          console.log('Network error, attempting to restart speech recognition...');
+          setTimeout(() => {
+            if (recognitionRef.current && !isListening) {
+              try {
+                recognitionRef.current.start();
+              } catch (e) {
+                console.error('Failed to restart after network error:', e);
+              }
+            }
+          }, 2000);
+        }
       };
 
       recognition.onresult = (event: any) => {
