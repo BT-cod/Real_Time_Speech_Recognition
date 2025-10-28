@@ -59,48 +59,6 @@ export function TranslationPanel({
           </div>
         </div>
 
-        {/* Available Translations */}
-        <div>
-          <h3 className="text-sm font-medium text-foreground mb-3">Available Translations</h3>
-          <div className="space-y-2">
-            {availableTranslations.length > 0 ? (
-              availableTranslations.map((pair, index) => (
-                <div 
-                  key={`${pair.from}-${pair.to}`}
-                  className="translation-card bg-card border border-border rounded-lg p-3 cursor-pointer transition-all hover:bg-muted hover:border-secondary"
-                  onClick={() => {
-                    if (selectedTranslation?.from === pair.from && selectedTranslation?.to === pair.to) {
-                      onSelectTranslation(null); // Deselect if already selected
-                    } else {
-                      onSelectTranslation(pair);
-                    }
-                  }}
-                  data-testid={`translation-option-${index}`}
-                >
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                      <i className="fas fa-arrow-right text-muted-foreground text-xs"></i>
-                      <div>
-                        <p className="text-sm font-medium text-foreground">{pair.toName}</p>
-                        <p className="text-xs text-muted-foreground">{pair.fromName} → {pair.toName}</p>
-                      </div>
-                    </div>
-                    <div className="w-4 h-4 border-2 border-border rounded-full flex items-center justify-center">
-                      {selectedTranslation?.from === pair.from && selectedTranslation?.to === pair.to && (
-                        <div className="w-2 h-2 bg-secondary rounded-full"></div>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              ))
-            ) : (
-              <div className="text-sm text-muted-foreground text-center py-4">
-                No translations available for {getLanguageName(detectedLanguage)}
-              </div>
-            )}
-          </div>
-        </div>
-
         {/* Translation API Settings */}
         <div>
           <h3 className="text-sm font-medium text-foreground mb-3">Translation Service</h3>
