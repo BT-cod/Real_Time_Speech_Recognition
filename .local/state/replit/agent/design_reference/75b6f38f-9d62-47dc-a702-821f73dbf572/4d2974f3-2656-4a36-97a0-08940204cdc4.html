@@ -1,0 +1,499 @@
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Live Subtitles & Translation</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+    tailwind.config = {
+        theme: {
+            extend: {
+                borderRadius: {
+                    lg: "var(--radius)",
+                    md: "calc(var(--radius) - 2px)",
+                    sm: "calc(var(--radius) - 4px)",
+                },
+                colors: {
+                    background: "var(--background)",
+                    foreground: "var(--foreground)",
+                    card: {
+                        DEFAULT: "var(--card)",
+                        foreground: "var(--card-foreground)",
+                    },
+                    popover: {
+                        DEFAULT: "var(--popover)",
+                        foreground: "var(--popover-foreground)",
+                    },
+                    primary: {
+                        DEFAULT: "var(--primary)",
+                        foreground: "var(--primary-foreground)",
+                    },
+                    secondary: {
+                        DEFAULT: "var(--secondary)",
+                        foreground: "var(--secondary-foreground)",
+                    },
+                    muted: {
+                        DEFAULT: "var(--muted)",
+                        foreground: "var(--muted-foreground)",
+                    },
+                    accent: {
+                        DEFAULT: "var(--accent)",
+                        foreground: "var(--accent-foreground)",
+                    },
+                    destructive: {
+                        DEFAULT: "var(--destructive)",
+                        foreground: "var(--destructive-foreground)",
+                    },
+                    border: "var(--border)",
+                    input: "var(--input)",
+                    ring: "var(--ring)",
+                }
+            }
+        }
+    };
+    </script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --background: hsl(210 11% 7%);
+            --foreground: hsl(213 31% 91%);
+            --card: hsl(210 11% 11%);
+            --card-foreground: hsl(213 31% 91%);
+            --popover: hsl(210 11% 15%);
+            --popover-foreground: hsl(213 31% 91%);
+            --primary: hsl(210 83% 47%);
+            --primary-foreground: hsl(0 0% 100%);
+            --secondary: hsl(187 71% 38%);
+            --secondary-foreground: hsl(0 0% 100%);
+            --muted: hsl(210 11% 15%);
+            --muted-foreground: hsl(213 13% 65%);
+            --accent: hsl(45 93% 47%);
+            --accent-foreground: hsl(210 11% 7%);
+            --destructive: hsl(359 51% 48%);
+            --destructive-foreground: hsl(0 0% 100%);
+            --border: hsl(210 11% 23%);
+            --input: hsl(210 11% 23%);
+            --ring: hsl(210 83% 47%);
+            --radius: 0.75rem;
+            --font-sans: 'Inter', system-ui, sans-serif;
+        }
+        body {
+            font-family: var(--font-sans);
+            background: var(--background);
+            color: var(--foreground);
+        }
+        .video-container {
+            position: relative;
+            border-radius: var(--radius);
+            overflow: hidden;
+            background: linear-gradient(135deg, hsl(210 11% 15%) 0%, hsl(210 11% 11%) 100%);
+        }
+        .subtitle-overlay {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            right: 20px;
+            background: hsla(210 11% 7% / 0.9);
+            backdrop-filter: blur(8px);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 16px 20px;
+            color: white;
+            font-weight: 500;
+            font-size: 18px;
+            line-height: 1.4;
+            text-align: center;
+            box-shadow: 0 8px 32px hsla(0 0% 0% / 0.5);
+        }
+        .pulse-dot {
+            animation: pulse 2s infinite;
+        }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+        .recording-indicator {
+            animation: pulse 1.5s infinite;
+            background: var(--destructive);
+        }
+        .status-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 8px;
+            border-radius: 12px;
+            font-size: 12px;
+            font-weight: 500;
+        }
+        .language-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 12px;
+            background: var(--secondary);
+            color: var(--secondary-foreground);
+            border-radius: 20px;
+            font-size: 13px;
+            font-weight: 500;
+            border: 1px solid hsla(187 71% 38% / 0.3);
+        }
+        .translation-card:hover {
+            background: var(--muted);
+            border-color: var(--secondary);
+        }
+        .control-button {
+            transition: all 0.2s ease;
+            border: 1px solid var(--border);
+            backdrop-filter: blur(8px);
+        }
+        .control-button:hover {
+            background: var(--muted);
+            border-color: var(--primary);
+            transform: translateY(-1px);
+        }
+        .control-button.active {
+            background: var(--primary);
+            color: var(--primary-foreground);
+            border-color: var(--primary);
+        }
+        .side-panel {
+            background: var(--card);
+            border: 1px solid var(--border);
+            backdrop-filter: blur(16px);
+        }
+    </style>
+</head>
+<body class="min-h-screen bg-background text-foreground overflow-hidden">
+    <!-- @COMPONENT: MainLayout -->
+    <div class="flex h-screen">
+        <!-- Main Video Area -->
+        <div class="flex-1 flex flex-col p-4">
+            <!-- Header -->
+            <header class="flex items-center justify-between mb-4">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 bg-primary rounded-lg flex items-center justify-center">
+                        <i class="fas fa-language text-primary-foreground text-lg"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-xl font-semibold text-foreground">AI Live Subtitles</h1>
+                        <p class="text-sm text-muted-foreground">Real-time speech recognition & translation</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2">
+                    <div class="status-badge bg-muted text-muted-foreground">
+                        <i class="fas fa-wifi text-xs"></i>
+                        <span>Connected</span>
+                    </div>
+                    <div class="status-badge bg-green-500/10 text-green-400 border border-green-500/20" data-bind="recordingStatus">
+                        <div class="w-2 h-2 bg-green-400 rounded-full recording-indicator"></div>
+                        <span>Recording</span>
+                    </div>
+                </div>
+            </header>
+
+            <!-- Video Container -->
+            <div class="flex-1 video-container relative">
+                <!-- Placeholder for video feed -->
+                <div class="w-full h-full bg-gradient-to-br from-muted to-card flex items-center justify-center">
+                    <div class="text-center">
+                        <!-- Video placeholder when camera is off -->
+                        <div class="w-24 h-24 bg-muted rounded-full flex items-center justify-center mb-4 mx-auto" data-mock="true">
+                            <i class="fas fa-video text-3xl text-muted-foreground"></i>
+                        </div>
+                        <p class="text-muted-foreground mb-2">Camera is disabled</p>
+                        <button class="text-primary hover:text-primary/80 text-sm font-medium" data-event="click:enableCamera">
+                            <i class="fas fa-video mr-1"></i>
+                            Enable Camera
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Detected Language Indicator -->
+                <div class="absolute top-4 left-4">
+                    <div class="language-pill" data-bind="detectedLanguage">
+                        <i class="fas fa-microphone text-xs"></i>
+                        <span data-mock="true">English (US)</span>
+                    </div>
+                </div>
+
+                <!-- Audio Level Indicator -->
+                <div class="absolute top-4 right-4 flex items-center gap-2 bg-card/80 backdrop-blur border border-border rounded-lg px-3 py-2">
+                    <i class="fas fa-microphone text-sm text-muted-foreground"></i>
+                    <div class="flex gap-1" data-bind="audioLevel">
+                        <div class="w-1 h-3 bg-green-400 rounded-full pulse-dot"></div>
+                        <div class="w-1 h-4 bg-green-400 rounded-full pulse-dot" style="animation-delay: 0.1s;"></div>
+                        <div class="w-1 h-2 bg-green-400/50 rounded-full pulse-dot" style="animation-delay: 0.2s;"></div>
+                        <div class="w-1 h-1 bg-muted rounded-full" data-mock="true"></div>
+                        <div class="w-1 h-1 bg-muted rounded-full" data-mock="true"></div>
+                    </div>
+                </div>
+
+                <!-- Live Subtitles Overlay -->
+                <div class="subtitle-overlay" data-bind="liveSubtitles">
+                    <div class="flex items-center justify-center gap-2 mb-2">
+                        <div class="w-2 h-2 bg-destructive rounded-full pulse-dot"></div>
+                        <span class="text-xs text-muted-foreground uppercase tracking-wide">Live Transcription</span>
+                    </div>
+                    <p data-mock="true">Hello everyone, welcome to today's meeting. We're going to discuss the new project requirements and timeline.</p>
+                </div>
+
+                <!-- Translation Overlay (when active) -->
+                <div class="absolute bottom-24 left-5 right-5 bg-secondary/10 backdrop-blur border border-secondary/30 rounded-lg p-4" data-bind="translationText" style="display: none;">
+                    <div class="flex items-center gap-2 mb-2">
+                        <i class="fas fa-language text-secondary text-sm"></i>
+                        <span class="text-xs text-secondary-foreground uppercase tracking-wide">Translation: Hindi</span>
+                    </div>
+                    <p class="text-secondary-foreground font-medium" data-mock="true">नमस्ते सभी, आज की बैठक में आपका स्वागत है। हम नई परियोजना आवश्यकताओं और समयसीमा पर चर्चा करने जा रहे हैं।</p>
+                </div>
+            </div>
+
+            <!-- Control Bar -->
+            <div class="flex items-center justify-center gap-4 mt-4 p-4 bg-card/50 backdrop-blur border border-border rounded-lg">
+                <!-- Start/Stop Recording -->
+                <button class="control-button active w-14 h-14 rounded-full bg-destructive border-destructive flex items-center justify-center text-destructive-foreground" data-event="click:toggleRecording" data-implementation="Toggle speech recognition recording">
+                    <i class="fas fa-stop text-xl" data-bind="recordingIcon"></i>
+                </button>
+
+                <!-- Microphone -->
+                <button class="control-button w-12 h-12 rounded-full bg-card flex items-center justify-center" data-event="click:toggleMicrophone">
+                    <i class="fas fa-microphone text-lg"></i>
+                </button>
+
+                <!-- Camera -->
+                <button class="control-button w-12 h-12 rounded-full bg-card flex items-center justify-center" data-event="click:toggleCamera">
+                    <i class="fas fa-video-slash text-lg text-muted-foreground"></i>
+                </button>
+
+                <!-- Settings -->
+                <button class="control-button w-12 h-12 rounded-full bg-card flex items-center justify-center" data-event="click:openSettings">
+                    <i class="fas fa-cog text-lg"></i>
+                </button>
+
+                <!-- Translation Toggle -->
+                <button class="control-button w-12 h-12 rounded-full bg-secondary text-secondary-foreground flex items-center justify-center" data-event="click:toggleTranslation">
+                    <i class="fas fa-language text-lg"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- Side Panel -->
+        <div class="w-80 side-panel rounded-l-lg m-4 ml-0 p-6 overflow-y-auto">
+            <!-- @COMPONENT: TranslationPanel -->
+            <div class="space-y-6">
+                <!-- Panel Header -->
+                <div class="flex items-center justify-between">
+                    <h2 class="text-lg font-semibold text-foreground">Translation Settings</h2>
+                    <button class="w-8 h-8 rounded-lg bg-muted hover:bg-border flex items-center justify-center transition-colors" data-event="click:closeSidePanel">
+                        <i class="fas fa-times text-sm"></i>
+                    </button>
+                </div>
+
+                <!-- Language Detection Status -->
+                <div class="bg-primary/10 border border-primary/20 rounded-lg p-4">
+                    <div class="flex items-center gap-2 mb-2">
+                        <i class="fas fa-microphone-alt text-primary text-sm"></i>
+                        <span class="text-sm font-medium text-primary">Detected Language</span>
+                    </div>
+                    <div class="language-pill bg-primary text-primary-foreground">
+                        <i class="fas fa-flag text-xs"></i>
+                        <span data-bind="detectedLanguage" data-mock="true">English (United States)</span>
+                    </div>
+                </div>
+
+                <!-- Available Translations -->
+                <div>
+                    <h3 class="text-sm font-medium text-foreground mb-3">Available Translations</h3>
+                    <div class="space-y-2">
+                        <!-- @MAP: availableTranslations.map(translation => ( -->
+                        <div class="translation-card bg-card border border-border rounded-lg p-3 cursor-pointer transition-all" data-event="click:selectTranslation" data-implementation="Enable translation for selected language pair">
+                            <div class="flex items-center justify-between">
+                                <div class="flex items-center gap-3">
+                                    <i class="fas fa-arrow-right text-muted-foreground text-xs"></i>
+                                    <div>
+                                        <p class="text-sm font-medium text-foreground" data-mock="true">Hindi</p>
+                                        <p class="text-xs text-muted-foreground" data-mock="true">English → Hindi</p>
+                                    </div>
+                                </div>
+                                <div class="w-4 h-4 border-2 border-border rounded-full flex items-center justify-center">
+                                    <div class="w-2 h-2 bg-secondary rounded-full" style="display: none;" data-bind="isSelected"></div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="translation-card bg-card border border-border rounded-lg p-3 cursor-pointer transition-all" data-event="click:selectTranslation">
+                            <div class="flex items-center justify-between">
+                                <div class="flex items-center gap-3">
+                                    <i class="fas fa-arrow-right text-muted-foreground text-xs"></i>
+                                    <div>
+                                        <p class="text-sm font-medium text-foreground" data-mock="true">Kannada</p>
+                                        <p class="text-xs text-muted-foreground" data-mock="true">English → Kannada</p>
+                                    </div>
+                                </div>
+                                <div class="w-4 h-4 border-2 border-border rounded-full"></div>
+                            </div>
+                        </div>
+                        <!-- @END_MAP )) -->
+                    </div>
+                </div>
+
+                <!-- Translation API Settings -->
+                <div>
+                    <h3 class="text-sm font-medium text-foreground mb-3">Translation Service</h3>
+                    <select class="w-full bg-input border border-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring" data-bind="selectedTranslationAPI">
+                        <option value="libretranslate" data-mock="true">LibreTranslate (Free)</option>
+                        <option value="huggingface" data-mock="true">Hugging Face Models</option>
+                        <option value="offline" data-mock="true">Offline Models</option>
+                    </select>
+                </div>
+
+                <!-- Speech Recognition Settings -->
+                <div>
+                    <h3 class="text-sm font-medium text-foreground mb-3">Speech Recognition</h3>
+                    <div class="space-y-3">
+                        <div class="flex items-center justify-between">
+                            <span class="text-sm text-foreground">Use Web Speech API</span>
+                            <div class="w-11 h-6 bg-primary rounded-full relative cursor-pointer" data-event="click:toggleWebSpeechAPI" data-bind="webSpeechEnabled">
+                                <div class="w-5 h-5 bg-white rounded-full absolute top-0.5 right-0.5 transition-transform"></div>
+                            </div>
+                        </div>
+                        <div class="flex items-center justify-between">
+                            <span class="text-sm text-foreground">Continuous Recognition</span>
+                            <div class="w-11 h-6 bg-primary rounded-full relative cursor-pointer" data-event="click:toggleContinuous">
+                                <div class="w-5 h-5 bg-white rounded-full absolute top-0.5 right-0.5 transition-transform"></div>
+                            </div>
+                        </div>
+                        <div class="flex items-center justify-between">
+                            <span class="text-sm text-foreground">Auto-detect Language</span>
+                            <div class="w-11 h-6 bg-primary rounded-full relative cursor-pointer" data-event="click:toggleAutoDetect">
+                                <div class="w-5 h-5 bg-white rounded-full absolute top-0.5 right-0.5 transition-transform"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Real-time Status -->
+                <div class="bg-muted/50 rounded-lg p-4">
+                    <h3 class="text-sm font-medium text-foreground mb-3">System Status</h3>
+                    <div class="space-y-2">
+                        <div class="flex items-center justify-between text-xs">
+                            <span class="text-muted-foreground">Microphone Access</span>
+                            <span class="text-green-400">✓ Granted</span>
+                        </div>
+                        <div class="flex items-center justify-between text-xs">
+                            <span class="text-muted-foreground">Camera Access</span>
+                            <span class="text-yellow-400">⚠ Disabled</span>
+                        </div>
+                        <div class="flex items-center justify-between text-xs">
+                            <span class="text-muted-foreground">Speech Recognition</span>
+                            <span class="text-green-400" data-bind="speechRecognitionStatus">✓ Active</span>
+                        </div>
+                        <div class="flex items-center justify-between text-xs">
+                            <span class="text-muted-foreground">Translation API</span>
+                            <span class="text-green-400" data-bind="translationAPIStatus">✓ Connected</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Subtitle History -->
+                <div>
+                    <h3 class="text-sm font-medium text-foreground mb-3">Recent Transcripts</h3>
+                    <div class="space-y-2 max-h-40 overflow-y-auto">
+                        <!-- @MAP: recentTranscripts.map(transcript => ( -->
+                        <div class="bg-muted/30 rounded-lg p-2 text-xs">
+                            <div class="flex items-center gap-2 mb-1">
+                                <span class="text-muted-foreground" data-mock="true">12:34 PM</span>
+                                <span class="text-primary text-xs" data-mock="true">EN</span>
+                            </div>
+                            <p class="text-foreground" data-mock="true">Hello everyone, welcome to today's meeting.</p>
+                        </div>
+                        <div class="bg-muted/30 rounded-lg p-2 text-xs">
+                            <div class="flex items-center gap-2 mb-1">
+                                <span class="text-muted-foreground" data-mock="true">12:33 PM</span>
+                                <span class="text-primary text-xs" data-mock="true">EN</span>
+                            </div>
+                            <p class="text-foreground" data-mock="true">Testing the microphone audio quality.</p>
+                        </div>
+                        <!-- @END_MAP )) -->
+                    </div>
+                </div>
+            </div>
+            <!-- @END_COMPONENT: TranslationPanel -->
+        </div>
+    </div>
+    <!-- @END_COMPONENT: MainLayout -->
+
+    <!-- Loading/Processing Overlay -->
+    <div class="fixed inset-0 bg-background/80 backdrop-blur-sm flex items-center justify-center z-50" style="display: none;" data-bind="loadingOverlay">
+        <div class="bg-card border border-border rounded-lg p-6 text-center">
+            <div class="w-8 h-8 border-2 border-primary border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
+            <p class="text-foreground font-medium">Initializing Speech Recognition...</p>
+            <p class="text-muted-foreground text-sm mt-1">Please allow microphone access</p>
+        </div>
+    </div>
+
+    <!-- Error Toast -->
+    <div class="fixed top-4 right-4 bg-destructive text-destructive-foreground border border-destructive/20 rounded-lg p-4 shadow-lg z-50" style="display: none;" data-bind="errorToast">
+        <div class="flex items-center gap-3">
+            <i class="fas fa-exclamation-triangle"></i>
+            <div>
+                <p class="font-medium">Permission Required</p>
+                <p class="text-sm opacity-90">Please grant microphone access to continue</p>
+            </div>
+            <button class="ml-auto" data-event="click:dismissError">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // TODO: Implement Web Speech API integration
+        // TODO: Implement LibreTranslate API calls
+        // TODO: Implement camera/microphone access
+        // TODO: Implement real-time subtitle overlay
+        // TODO: Implement language detection logic
+        // TODO: Implement Whisper.cpp fallback for unsupported browsers
+        
+        (function() {
+            // Basic demo interactions - not functional business logic
+            const toggleButtons = document.querySelectorAll('[data-event*="toggle"]');
+            const recordingButton = document.querySelector('[data-event="click:toggleRecording"]');
+            const recordingStatus = document.querySelector('[data-bind="recordingStatus"]');
+            
+            // Mock recording state toggle
+            let isRecording = true;
+            recordingButton?.addEventListener('click', function() {
+                isRecording = !isRecording;
+                if (isRecording) {
+                    this.classList.add('active');
+                    this.querySelector('i').className = 'fas fa-stop text-xl';
+                    recordingStatus.style.display = 'inline-flex';
+                } else {
+                    this.classList.remove('active');
+                    this.querySelector('i').className = 'fas fa-play text-xl';
+                    recordingStatus.style.display = 'none';
+                }
+            });
+
+            // Mock toggle switches
+            toggleButtons.forEach(button => {
+                button.addEventListener('click', function() {
+                    this.classList.toggle('active');
+                });
+            });
+
+            // Mock translation selection
+            document.querySelectorAll('.translation-card').forEach(card => {
+                card.addEventListener('click', function() {
+                    // Remove selection from others
+                    document.querySelectorAll('.translation-card').forEach(c => {
+                        c.querySelector('[data-bind="isSelected"]').style.display = 'none';
+                    });
+                    // Add selection to clicked
+                    this.querySelector('[data-bind="isSelected"]').style.display = 'block';
+                });
+            });
+        })();
+    </script>
+</body>
+</html>
